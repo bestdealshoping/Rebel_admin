@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paramètres Admin - Rebel Mode</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;}
+header{background:#111;color:gold;padding:15px;text-align:center;font-size:24px;}
+main{max-width:900px;margin:20px auto;padding:20px;background:#111;border-radius:10px;}
+button{padding:8px 15px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;}
+.new-btn{background:#00b894;color:#fff;margin-bottom:15px;}
+.edit-btn{background:#0984e3;color:#fff;margin-right:5px;}
+.delete-btn{background:crimson;color:#fff;}
+.pdf-btn{background:gold;color:#000;margin-left:10px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #333;}
+th{background:#222;color:gold;}
+tr:hover{background:#222;}
+input{width:100%;padding:8px;margin-top:5px;border-radius:5px;border:none;background:#222;color:#fff;}
+</style>
+</head>
+<body>
+<header>Paramètres Admin - Rebel Mode</header>
+<main>
+<h2>Gestion des Comptes Admin</h2>
+<a href="add_admin.html"><button class="new-btn">Nouvo Admin</button></a>
+<button class="pdf-btn" onclick="exportPDF()">Exporter PDF</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Nom</th>
+<th>Email</th>
+<th>Rôle</th>
+<th>Opsyon</th>
+</tr>
+</thead>
+<tbody id="adminTable"></tbody>
+</table>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let adminsList = [];
+
+async function loadAdmins(){
+  const { data: admins, error } = await supabase.from("admin").select("*").order("id",{ascending:true});
+  if(error){ console.error(error); alert("Erè chaje admins"); return; }
+  adminsList = admins;
+  const tbody = document.getElementById("adminTable");
+  tbody.innerHTML="";
+  admins.forEach(a=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML=`
+      <td>${a.id}</td>
+      <td>${a.name}</td>
+      <td>${a.email}</td>
+      <td>${a.role}</td>
+      <td>
+        <a href="add_admin.html?id=${a.id}"><button class="edit-btn">Modifye</button></a>
+        <button class="delete-btn" onclick="deleteAdmin(${a.id})">Efase</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Supabase Realtime pou admin vivan
+supabase.channel('public:admin')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin'},payload=>{
+    console.log("Nouvo admin:", payload.new);
+    loadAdmins();
+  })
+  .subscribe();
+
+async function deleteAdmin(id){
+  if(!confirm("Ou sètèn ou vle efase admin sa a?")) return;
+  const { error } = await supabase.from("admin").delete().eq("id",id);
+  if(error){ alert("Erè efase admin:"+error.message); return; }
+  alert("Admin efase avèk siksè!");
+  loadAdmins();
+}
+
+// Export PDF
+function exportPDF(){
+  if(adminsList.length===0){ alert("Pa gen done pou PDF."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("Liste Admin - Rebel Mode",10,20);
+  let y=30;
+  adminsList.forEach((a,i)=>{
+    doc.setFontSize(12);
+    doc.text(`${i+1}. ID:${a.id} | Nom:${a.name} | Email:${a.email} | Rôle:${a.role}`,10,y);
+    y+=10;
+    if(y>280){doc.addPage();y=20;}
+  });
+  doc.save("admins.pdf");
+}
+
+loadAdmins();
+</script>
+</body>
+</html>

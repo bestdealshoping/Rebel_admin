@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nouvo Vente - Admin</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;padding:0;}
+main{max-width:600px;margin:50px auto;padding:20px;background:#111;border-radius:10px;}
+h1{color:gold;text-align:center;}
+label{display:block;margin-top:15px;}
+select,input{width:100%;padding:10px;margin-top:5px;border-radius:6px;border:none;}
+button{margin-top:20px;padding:10px 15px;border:none;border-radius:6px;font-weight:bold;background:gold;color:#000;cursor:pointer;}
+</style>
+</head>
+<body>
+<main>
+<h1>Nouvo Vente</h1>
+<label>Chwazi Kliyan</label>
+<select id="clientSelect"></select>
+
+<label>Chwazi Pwodwi</label>
+<select id="productSelect"></select>
+
+<label>Kantite</label>
+<input type="number" id="quantity" value="1" min="1">
+
+<label>Dat</label>
+<input type="date" id="venteDate">
+
+<button onclick="addVente()">Save</button>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+async function loadData(){
+  // Chaje kliyan
+  const { data: clients } = await supabase.from("clients").select("*").order("name",{ascending:true});
+  const clientSelect = document.getElementById("clientSelect");
+  clients.forEach(c=>{ let opt=document.createElement("option"); opt.value=c.id; opt.text=c.name; clientSelect.appendChild(opt); });
+
+  // Chaje pwodwi
+  const { data: produits } = await supabase.from("produits").select("*").order("name",{ascending:true});
+  const productSelect = document.getElementById("productSelect");
+  produits.forEach(p=>{ 
+    if(p.stock>0){ 
+      let opt=document.createElement("option"); 
+      opt.value=p.id; opt.text=`${p.name} (Stock: ${p.stock})`; 
+      productSelect.appendChild(opt); 
+    }
+  });
+}
+loadData();
+
+async function addVente(){
+  const clientId = document.getElementById("clientSelect").value;
+  const productId = document.getElementById("productSelect").value;
+  const quantity = parseInt(document.getElementById("quantity").value);
+  const date = document.getElementById("venteDate").value;
+  if(!clientId || !productId || !quantity || !date){ alert("Tout chan yo obligatwa!"); return; }
+
+  // Chaje pwodwi
+  const { data: produit } = await supabase.from("produits").select("*").eq("id",productId).single();
+  if(quantity > produit.stock){ alert("Stock pa ase!"); return; }
+
+  // Ajoute vente
+  const { error } = await supabase.from("orders").insert([{
+    client_name: produit.name,
+    product_name: produit.name,
+    price: produit.price*quantity,
+    quantity,
+    date
+  }]);
+  if(error){ alert("Erè ajoute vente:"+error.message); return; }
+
+  // Update stock
+  await supabase.from("produits").update({stock: produit.stock - quantity}).eq("id",productId);
+  alert("Vente ajoute avèk siksè!");
+}
+</script>
+</body>
+</html>

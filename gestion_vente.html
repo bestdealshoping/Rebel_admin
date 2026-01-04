@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion Ventes - Admin</title>
+<link rel="stylesheet" href="css/admin.css">
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;padding:0;}
+header{background:#111;padding:15px;text-align:center;border-bottom:2px solid gold;}
+header h1{color:gold;margin:0;font-size:26px;}
+.actions{max-width:900px;margin:auto;padding:15px;display:flex;gap:10px;}
+.actions button{padding:10px 15px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;}
+.add-btn{background:gold;color:#000;}
+.pdf-btn{background:#00b894;color:white;}
+table{width:100%;border-collapse:collapse;max-width:900px;margin:10px auto 30px auto;}
+th,td{padding:10px;border-bottom:1px solid #333;text-align:left;}
+th{background:#222;color:gold;}
+tr:hover{background:#222;}
+.delete-btn{background:crimson;color:white;padding:5px 10px;border:none;border-radius:5px;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header><h1>Gestion Ventes</h1></header>
+
+<div class="actions">
+  <button class="add-btn" onclick="addVente()">Nouvo Vente</button>
+  <button class="pdf-btn" onclick="exportVentesPDF()">Exporter PDF</button>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Kliyan</th>
+      <th>Pwodwi</th>
+      <th>Kantite</th>
+      <th>Pri</th>
+      <th>Dat</th>
+      <th>Opsyon</th>
+    </tr>
+  </thead>
+  <tbody id="ordersTable"></tbody>
+</table>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+// Chaje lis ventes
+async function loadOrders(){
+  const { data, error } = await supabase.from("orders").select("*").order("id",{ascending:true});
+  if(error){ console.error(error); return; }
+  const tbody = document.getElementById("ordersTable");
+  tbody.innerHTML="";
+  data.forEach(o=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML=`
+      <td>${o.id}</td>
+      <td>${o.client_name}</td>
+      <td>${o.product_name}</td>
+      <td>${o.quantity || 1}</td>
+      <td>${o.price} Gdes</td>
+      <td>${o.date}</td>
+      <td><button class="delete-btn" onclick="deleteVente(${o.id})">Efase</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Efase vente
+async function deleteVente(id){
+  if(!confirm("Ou sètèn ou vle efase vente sa a?")) return;
+  const { error } = await supabase.from("orders").delete().eq("id",id);
+  if(error){ alert("Erè efase vente:"+error.message); return; }
+  loadOrders();
+}
+
+// Ajoute nouvo vente
+async function addVente(){
+  // Chaje pwodwi nan stock
+  const { data: produits, error: prodError } = await supabase.from("produits").select("*").order("name",{ascending:true});
+  if(prodError){ alert("Erè chaje pwodwi:"+prodError.message); return; }
+  if(produits.length===0){ alert("Pa gen pwodwi nan stock"); return; }
+
+  // Chwazi pwodwi
+  let options = produits.map(p=>`${p.id}:${p.name} (Stock: ${p.stock})`).join("\n");
+  let choix = prompt("Chwazi pwodwi:\n"+options);
+  if(!choix) return;
+  let prodId = parseInt(choix.split(":")[0]);
+  let produit = produits.find(p=>p.id===prodId);
+  if(!produit) return alert("Pwodwi pa valide");
+
+  // Chwazi kantite
+  let quantity = parseInt(prompt(`Antre kantite (Max ${produit.stock}):`));
+  if(isNaN(quantity) || quantity<1 || quantity>produit.stock) return alert("Kantite pa valab");
+
+  const client_name = prompt("Antre non kliyan:");
+  if(!client_name) return;
+  const date = prompt("Antre dat (YYYY-MM-DD):");
+  if(!date) return;
+
+  // Kreye vente
+  const { error } = await supabase.from("orders").insert([{
+    client_name,
+    product_name: produit.name,
+    price: produit.price * quantity,
+    quantity,
+    date
+  }]);
+  if(error){ alert("Erè ajoute vente: "+error.message); return; }
+
+  // Update stock
+  const { error: stockError } = await supabase.from("produits")
+    .update({stock: produit.stock - quantity})
+    .eq("id", produit.id);
+  if(stockError){ alert("Erè mete ajou stock: "+stockError.message); return; }
+
+  loadOrders();
+  alert("Vente ajoute avèk siksè!");
+}
+
+// Export PDF ak logo
+async function exportVentesPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const logoURL = "https://via.placeholder.com/80x30?text=Rebel+Mode"; // Mete logo w
+
+  const img = new Image();
+  img.src = logoURL;
+  img.onload = async function(){
+    doc.addImage(img,"PNG",15,5,40,15);
+    doc.setFontSize(18);
+    doc.setTextColor(255,215,0);
+    doc.text("Ventes - Rebel Mode", 105, 25, {align:"center"});
+
+    const { data, error } = await supabase.from("orders").select("*").order("id",{ascending:true});
+    if(error){ alert("Erè chaje ventes:"+error.message); return; }
+
+    let startY = 40;
+    doc.setFontSize(12);
+    doc.setTextColor(255,255,255);
+    data.forEach((o,index)=>{
+      const y = startY + (index*10);
+      doc.text(`${o.id}. Kliyan: ${o.client_name} | Pwodwi: ${o.product_name} | Kantite: ${o.quantity || 1} | Pri: ${o.price} Gdes | Dat: ${o.date}`, 15, y);
+    });
+
+    doc.save("ventes_rebel_mode.pdf");
+  }
+}
+
+loadOrders();
+</script>
+
+</body>
+</html>

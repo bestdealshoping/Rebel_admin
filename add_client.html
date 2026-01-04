@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nouvo Kliyan - Admin</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;}
+main{max-width:600px;margin:50px auto;padding:20px;background:#111;border-radius:10px;}
+h1{color:gold;text-align:center;}
+label{display:block;margin-top:15px;}
+input{width:100%;padding:10px;margin-top:5px;border-radius:6px;border:none;}
+button{margin-top:20px;padding:10px 15px;border:none;border-radius:6px;font-weight:bold;background:gold;color:#000;cursor:pointer;}
+</style>
+</head>
+<body>
+<main>
+<h1>Nouvo Kliyan</h1>
+<label>Non Kliyan</label>
+<input type="text" id="clientName">
+<label>Email</label>
+<input type="email" id="clientEmail">
+<label>Telefòn</label>
+<input type="text" id="clientPhone">
+<button onclick="addClient()">Save & Voir Liste</button>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+async function addClient(){
+  const name = document.getElementById("clientName").value.trim();
+  const email = document.getElementById("clientEmail").value.trim();
+  const phone = document.getElementById("clientPhone").value.trim();
+  if(!name || !email || !phone){ alert("Tout chan yo obligatwa!"); return; }
+
+  const { error } = await supabase.from("clients").insert([{name,email,phone}]);
+  if(error){ alert("Erè ajoute kliyan:"+error.message); return; }
+
+  alert("Kliyan ajoute avèk siksè!");
+  
+  // Clear fòm la
+  document.getElementById("clientName").value="";
+  document.getElementById("clientEmail").value="";
+  document.getElementById("clientPhone").value="";
+
+  // Redirige nan gestion_client pou wè imedyatman
+  window.location.href = "gestion_client.html";
+}
+</script>
+</body>
+</html>

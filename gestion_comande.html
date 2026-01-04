@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion Commande - Admin</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;}
+header{background:#111;color:gold;padding:15px;text-align:center;font-size:24px;}
+main{max-width:1000px;margin:20px auto;padding:20px;background:#111;border-radius:10px;}
+button{padding:8px 15px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;}
+.new-btn{background:#00b894;color:#fff;margin-bottom:15px;}
+.edit-btn{background:#0984e3;color:#fff;margin-right:5px;}
+.delete-btn{background:crimson;color:#fff;}
+.pdf-btn{background:gold;color:#000;margin-left:10px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #333;}
+th{background:#222;color:gold;}
+tr:hover{background:#222;}
+</style>
+</head>
+<body>
+<header>Gestion Commande - Rebel Mode</header>
+<main>
+<a href="add_commande.html"><button class="new-btn">Nouvo Commande</button></a>
+<button class="pdf-btn" onclick="exportPDF()">Exporter PDF</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Kliyan</th>
+<th>Produit</th>
+<th>Quantité</th>
+<th>Total</th>
+<th>Statut</th>
+<th>Opsyon</th>
+</tr>
+</thead>
+<tbody id="commandeTable"></tbody>
+</table>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let commandesList = [];
+
+async function loadCommandes(){
+  const { data: commandes, error } = await supabase.from("commandes").select("*").order("id",{ascending:true});
+  if(error){ console.error(error); alert("Erè chaje commandes"); return; }
+  commandesList = commandes;
+  const tbody = document.getElementById("commandeTable");
+  tbody.innerHTML="";
+  commandes.forEach(c=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML=`
+      <td>${c.id}</td>
+      <td>${c.client_name}</td>
+      <td>${c.produit_name}</td>
+      <td>${c.quantity}</td>
+      <td>${c.total} Gdes</td>
+      <td>${c.status}</td>
+      <td>
+        <a href="add_commande.html?id=${c.id}"><button class="edit-btn">Modifye</button></a>
+        <button class="delete-btn" onclick="deleteCommande(${c.id})">Efase</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Supabase Realtime pou nouvo commandes vivan
+supabase.channel('public:commandes')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'commandes'},payload=>{
+    console.log("Nouvo commande:", payload.new);
+    loadCommandes();
+  })
+  .subscribe();
+
+async function deleteCommande(id){
+  if(!confirm("Ou sètèn ou vle efase commande sa a?")) return;
+  const { error } = await supabase.from("commandes").delete().eq("id",id);
+  if(error){ alert("Erè efase commande:"+error.message); return; }
+  alert("Commande efase avèk siksè!");
+  loadCommandes();
+}
+
+// Export PDF
+function exportPDF(){
+  if(commandesList.length===0){ alert("Pa gen done pou PDF."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("Liste Commandes - Rebel Mode",10,20);
+  let y=30;
+  commandesList.forEach((c,i)=>{
+    doc.setFontSize(12);
+    doc.text(`${i+1}. ID:${c.id} | Kliyan:${c.client_name} | Produit:${c.produit_name} | Qty:${c.quantity} | Total:${c.total} Gdes | Statut:${c.status}`,10,y);
+    y+=10;
+    if(y>280){doc.addPage();y=20;}
+  });
+  doc.save("commandes.pdf");
+}
+
+loadCommandes();
+</script>
+</body>
+</html>

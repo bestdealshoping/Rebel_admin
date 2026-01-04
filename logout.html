@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logout - Rebel Mode</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;}
+.box{background:#111;padding:30px;border-radius:10px;text-align:center;}
+button{margin-top:20px;padding:10px 20px;border:none;border-radius:6px;font-weight:bold;background:gold;color:#000;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>Ou sòti nan kont admin la avèk siksè!</h2>
+<button onclick="goLogin()">Retounen Login</button>
+</div>
+
+<script>
+function goLogin(){
+  // Ou ka ajoute clear session si w itilize autentifikasyon
+  window.location.href="login_admin.html";
+}
+</script>
+</body>
+</html>

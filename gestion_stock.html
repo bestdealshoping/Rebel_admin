@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion Stock - Admin</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;}
+header{background:#111;color:gold;padding:15px;text-align:center;font-size:24px;}
+main{max-width:900px;margin:20px auto;padding:20px;background:#111;border-radius:10px;}
+button{padding:8px 15px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;}
+.new-btn{background:#00b894;color:#fff;margin-bottom:15px;}
+.edit-btn{background:#0984e3;color:#fff;margin-right:5px;}
+.delete-btn{background:crimson;color:#fff;}
+.pdf-btn{background:gold;color:#000;margin-left:10px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #333;}
+th{background:#222;color:gold;}
+tr:hover{background:#222;}
+img{width:50px;height:50px;object-fit:cover;border-radius:4px;}
+</style>
+</head>
+<body>
+<header>Gestion Stock - Rebel Mode</header>
+<main>
+<a href="add_produit.html"><button class="new-btn">Nouvo Pwodwi</button></a>
+<button class="pdf-btn" onclick="exportPDF()">Exporter PDF</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Non</th>
+<th>Kategori</th>
+<th>Pri</th>
+<th>Stock</th>
+<th>Image</th>
+<th>Opsyon</th>
+</tr>
+</thead>
+<tbody id="stockTable"></tbody>
+</table>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let produitsList = [];
+
+async function loadStock(){
+  const { data: produits, error } = await supabase.from("produits").select("*").order("name",{ascending:true});
+  if(error){ console.error(error); alert("Erè chaje stock"); return; }
+  produitsList = produits;
+  const tbody = document.getElementById("stockTable");
+  tbody.innerHTML="";
+  produits.forEach(p=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML=`
+      <td>${p.id}</td>
+      <td>${p.name}</td>
+      <td>${p.category}</td>
+      <td>${p.price}</td>
+      <td>${p.stock}</td>
+      <td><img src="${p.image}" alt="${p.name}"></td>
+      <td>
+        <a href="add_produit.html?id=${p.id}"><button class="edit-btn">Modifye</button></a>
+        <button class="delete-btn" onclick="deleteProduit(${p.id})">Efase</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Supabase Realtime pou stock vivan
+supabase.channel('public:produits')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'produits'},payload=>{
+    console.log("Nouvo pwodwi:", payload.new);
+    loadStock();
+  })
+  .subscribe();
+
+async function deleteProduit(id){
+  if(!confirm("Ou sètèn ou vle efase pwodwi sa a?")) return;
+  const { error } = await supabase.from("produits").delete().eq("id",id);
+  if(error){ alert("Erè efase pwodwi:"+error.message); return; }
+  alert("Pwodwi efase avèk siksè!");
+  loadStock();
+}
+
+// Export PDF
+function exportPDF(){
+  if(produitsList.length===0){ alert("Pa gen done pou PDF."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("Liste Produits - Rebel Mode",10,20);
+  let y=30;
+  produitsList.forEach((p,i)=>{
+    doc.setFontSize(12);
+    doc.text(`${i+1}. ID:${p.id} | Non:${p.name} | Kategori:${p.category} | Pri:${p.price} Gdes | Stock:${p.stock}`,10,y);
+    y+=10;
+    if(y>280){doc.addPage();y=20;}
+  });
+  doc.save("produits.pdf");
+}
+
+loadStock();
+</script>
+</body>
+</html>

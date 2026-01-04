@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion Client - Admin</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;}
+header{background:#111;color:gold;padding:15px;text-align:center;font-size:24px;}
+main{max-width:900px;margin:20px auto;padding:20px;background:#111;border-radius:10px;}
+button{padding:8px 15px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;}
+.new-btn{background:#00b894;color:#fff;margin-bottom:15px;}
+.edit-btn{background:#0984e3;color:#fff;margin-right:5px;}
+.delete-btn{background:crimson;color:#fff;}
+.pdf-btn{background:gold;color:#000;margin-left:10px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #333;}
+th{background:#222;color:gold;}
+tr:hover{background:#222;}
+</style>
+</head>
+<body>
+<header>Gestion Kliyan - Rebel Mode</header>
+<main>
+<a href="add_client.html"><button class="new-btn">Nouvo Kliyan</button></a>
+<button class="pdf-btn" onclick="exportPDF()">Exporter PDF</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Non</th>
+<th>Email</th>
+<th>Telefòn</th>
+<th>Opsyon</th>
+</tr>
+</thead>
+<tbody id="clientTable"></tbody>
+</table>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let clientsList = [];
+
+async function loadClients(){
+  const { data: clients, error } = await supabase.from("clients").select("*").order("name",{ascending:true});
+  if(error){ console.error(error); alert("Erè chaje clients"); return; }
+  clientsList = clients;
+  const tbody = document.getElementById("clientTable");
+  tbody.innerHTML="";
+  clients.forEach(c=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML=`
+      <td>${c.id}</td>
+      <td>${c.name}</td>
+      <td>${c.email}</td>
+      <td>${c.phone}</td>
+      <td>
+        <a href="add_client.html?id=${c.id}"><button class="edit-btn">Modifye</button></a>
+        <button class="delete-btn" onclick="deleteClient(${c.id})">Efase</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Supabase Realtime pou nouvo kliyan parèt imedyatman
+supabase.channel('public:clients')
+  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'clients' }, payload => {
+    console.log('Nouvo kliyan:', payload.new);
+    loadClients(); // refresh tablo a
+  })
+  .subscribe();
+
+async function deleteClient(id){
+  if(!confirm("Ou sètèn ou vle efase kliyan sa a?")) return;
+  const { error } = await supabase.from("clients").delete().eq("id",id);
+  if(error){ alert("Erè efase kliyan:"+error.message); return; }
+  alert("Kliyan efase avèk siksè!");
+  loadClients();
+}
+
+// Export PDF
+function exportPDF(){
+  if(clientsList.length===0){ alert("Pa gen done pou PDF."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("Liste Clients - Rebel Mode",10,20);
+  let y=30;
+  clientsList.forEach((c,i)=>{
+    doc.setFontSize(12);
+    doc.text(`${i+1}. ID:${c.id} | Non:${c.name} | Email:${c.email} | Telefòn:${c.phone}`,10,y);
+    y+=10;
+    if(y>280){doc.addPage();y=20;}
+  });
+  doc.save("clients.pdf");
+}
+
+loadClients();
+</script>
+</body>
+</html>

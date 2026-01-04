@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statistiques Admin - Rebel Mode</title>
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:#000;color:#fff;}
+header{background:#111;color:gold;padding:15px;text-align:center;font-size:24px;}
+main{max-width:900px;margin:20px auto;padding:20px;background:#111;border-radius:10px;}
+.stat-box{background:#222;color:gold;padding:20px;margin:15px 0;border-radius:10px;text-align:center;font-size:18px;}
+canvas{background:#111;margin-top:20px;border-radius:10px;}
+</style>
+</head>
+<body>
+<header>Statistiques Admin - Rebel Mode</header>
+<main>
+<div class="stat-box" id="totalClients">Total Clients: 0</div>
+<div class="stat-box" id="totalProduits">Total Produits: 0</div>
+<div class="stat-box" id="totalCommandes">Total Commandes: 0</div>
+<div class="stat-box" id="totalVentes">Total Ventes (Gdes): 0</div>
+
+<canvas id="chartCommandes" width="400" height="200"></canvas>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const SUPABASE_URL="https://fvhebeockueicehmjbbv.supabase.co";
+const SUPABASE_KEY="sb_publishable_zjz__8sRJ70bbqbIeKDRmA_GIcNG-D_";
+const supabase = supabaseJs.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+async function loadStats(){
+  const { data: clients } = await supabase.from("clients").select("*");
+  const { data: produits } = await supabase.from("produits").select("*");
+  const { data: commandes } = await supabase.from("commandes").select("*");
+
+  document.getElementById("totalClients").textContent=`Total Clients: ${clients.length}`;
+  document.getElementById("totalProduits").textContent=`Total Produits: ${produits.length}`;
+  document.getElementById("totalCommandes").textContent=`Total Commandes: ${commandes.length}`;
+
+  let totalVentes = commandes.reduce((acc,c)=>acc + (c.total||0),0);
+  document.getElementById("totalVentes").textContent=`Total Ventes (Gdes): ${totalVentes}`;
+
+  // Graf Commandes pa Statut
+  const statusCounts = commandes.reduce((acc,c)=>{
+    acc[c.status] = (acc[c.status]||0)+1; return acc;
+  },{});
+
+  new Chart(document.getElementById('chartCommandes'),{
+    type:'bar',
+    data:{
+      labels:Object.keys(statusCounts),
+      datasets:[{
+        label:'Commandes par Statut',
+        data:Object.values(statusCounts),
+        backgroundColor:['#00b894','#0984e3','#d63031']
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}}}
+  });
+}
+
+loadStats();
+</script>
+</body>
+</html>
